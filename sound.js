@@ -175,6 +175,10 @@ const Sound = (() => {
     },
     // 電車の汽笛：「ぷぁーん」
     horn() { [440, 554].forEach(f => tone({ type: 'triangle', f0: f, f1: f * 0.98, dur: 0.5, vol: 0.2, attack: 0.03 })); },
+    // 窓をふく：「きゅっ」
+    kyu(p = 1) { tone({ type: 'sine', f0: 900 * p, f1: 1500 * p, dur: 0.1, vol: 0.18 }); },
+    // しげみが揺れる：「がさっ」
+    rustle() { noise({ dur: 0.25, vol: 0.22, freq: 3200, freq1: 1500, q: 0.8 }); },
     // トイレを流す：「ジャー」
     flush() { noise({ dur: 2.2, vol: 0.25, freq: 900, freq1: 300, q: 0.5 }); noise({ t: 0.2, dur: 1.8, vol: 0.12, freq: 3000, freq1: 1500, q: 1 }); },
   };
@@ -282,6 +286,7 @@ const Sound = (() => {
   };
 
   songs.paintcar = songs.paint;
+  songs.peek = songs.feed; songs.wipe = songs.dandelion;   // 曲は当面、雰囲気の近い遊びのものを使う
 
   function bell(f, t, dur, vol) {
     if (!f) return;
