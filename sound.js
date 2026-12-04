@@ -160,6 +160,21 @@ const Sound = (() => {
       g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(0.35, s + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.55);
       o.connect(lp); lp.connect(g); g.connect(seBus); o.start(s); o.stop(s + 0.6);
     },
+    // ふみきり：「カン」（hi で高さを替えて交互に鳴らす）
+    kan(hi = 0) {
+      const f = hi ? 760 : 700;
+      tone({ type: 'triangle', f0: f, dur: 0.32, vol: 0.2 }); tone({ type: 'sine', f0: f * 2.4, dur: 0.14, vol: 0.05 });
+    },
+    // 電車が通る：「がたんごとん」を約3.4秒
+    train() {
+      for (let k = 0; k < 8; k++) {
+        noise({ t: k * 0.42, dur: 0.11, vol: 0.3, freq: 220, freq1: 140, q: 0.9 });
+        noise({ t: k * 0.42 + 0.13, dur: 0.11, vol: 0.22, freq: 180, freq1: 120, q: 0.9 });
+      }
+      noise({ dur: 3.4, vol: 0.05, freq: 900, freq1: 600, q: 0.5 });
+    },
+    // 電車の汽笛：「ぷぁーん」
+    horn() { [440, 554].forEach(f => tone({ type: 'triangle', f0: f, f1: f * 0.98, dur: 0.5, vol: 0.2, attack: 0.03 })); },
     // トイレを流す：「ジャー」
     flush() { noise({ dur: 2.2, vol: 0.25, freq: 900, freq1: 300, q: 0.5 }); noise({ t: 0.2, dur: 1.8, vol: 0.12, freq: 3000, freq1: 1500, q: 1 }); },
   };
@@ -258,10 +273,15 @@ const Sound = (() => {
     // でんわ：ちょこちょこ歩く
     phone: { bpm: 150, mel: 'C5 - C5 E5 G5 - E5 - F5 - F5 A5 G5 - - - E5 - E5 G5 C6 - A5 - G5 F5 E5 D5 C5 - - -'.split(' '),
              bass: 'C3 F2 C3 G2 C3 F2 G2 C3'.split(' ') },
+    // ふみきり：とことこ走る
+    crossing: { bpm: 140, mel: 'G4 G4 C5 C5 E5 E5 G5 - F5 F5 D5 D5 B4 B4 G4 - G4 G4 C5 C5 E5 G5 C6 - B5 A5 G5 F5 E5 D5 C5 -'.split(' '),
+                bass: 'C3 C3 G2 G2 C3 C3 G2 C3'.split(' ') },
     // トイレ：とぼけたおどり
     toilet: { bpm: 120, mel: 'A4 - C5 - E5 D5 C5 - B4 - D5 - F5 E5 D5 - C5 E5 A5 - G5 F5 E5 - D5 - B4 - A4 - - -'.split(' '),
               bass: 'A2 E2 A2 D3 A2 E2 E2 A2'.split(' ') },
   };
+
+  songs.paintcar = songs.paint;
 
   function bell(f, t, dur, vol) {
     if (!f) return;
@@ -287,7 +307,7 @@ const Sound = (() => {
   // bgmSong＝今の遊びの曲（BGMオフでも覚えておき、オンに戻したら流す）
   function bgmStart() {
     clearInterval(bgmTimer); bgmTimer = null;
-    if (!ctx || !bgmOn || !bgmSong) return;
+    if (!ctx || !bgmOn || !songs[bgmSong]) return;   // 曲の無い遊びは無音（止まらないように）
     bgmStep = 0; bgmNext = now() + 0.3;
     bgmTimer = setInterval(bgmTick, 80);
   }
