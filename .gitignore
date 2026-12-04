@@ -4,3 +4,8 @@ tools/
 assets/raw/
 artifact_page.html
 .DS_Store
+
+# 鍵・認証のファイル（置かれても公開しない）
+.env
+*.key
+credentials.json
