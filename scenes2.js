@@ -3,18 +3,20 @@
 
 // 上に出す文字（「あーん」「できたね」など）
 function caption(scene, text, color) {
-  let c = scene.querySelector('.caption');
-  if (!c) { c = el('div', 'caption'); scene.append(c); }
-  c.textContent = text;
-  c.style.color = color || '';
-  c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
+  // 前の文字はふわっと消え、新しい文字がふわっと出る（溶け合うように入れ替わる）
+  const old = scene.querySelector('.caption');
+  if (old && old.textContent === text) return;
+  if (old) { old.className = 'caption-old'; old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).onfinish = () => old.remove(); }
+  const c = el('div', 'caption'); c.textContent = text; c.style.color = color || '';
+  scene.append(c);
+  c.animate([{ opacity: 0, transform: 'scale(.85)' }, { opacity: 1, transform: 'scale(1.06)', offset: .6 }, { opacity: 1, transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' });
 }
 // キラキラを散らす
 function sparkles(scene, n = 14) {
   const box = el('div', 'sparkles');
   for (let i = 0; i < n; i++) {
     const s = el('span', '', '✦');
-    Object.assign(s.style, { left: rand(4, 92) + '%', top: rand(12, 92) + '%', fontSize: rand(14, 34) + 'px', animationDelay: rand(0, 0.8) + 's' });
+    Object.assign(s.style, { left: rand(4, 92) + '%', top: rand(12, 92) + '%', fontSize: rand(20, 44) + 'px', animationDelay: rand(0, 0.6) + 's' });   // 星は大きめ・はっきり
     box.append(s);
   }
   scene.append(box);
@@ -25,59 +27,65 @@ function gate(ms) { let t = 0; return () => { const n = performance.now(); if (n
 function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 // ---- あーん ----
+// 触る：食べ物が口に入る→もぐもぐ（ほっぺがふくらむ）→おいしいね／すっぱい→次の「あーん」。顔と文字はふわっと切り替わる
 SCENES.feed = {
-  thumb: A('thumb_feed'),
+  thumb: FA('thumb_feed'),
   foods: [['umeboshi', 'sour'], ['cake', 'yum'], ['sushi', 'yum'], ['banana', 'yum'], ['lemon', 'sour']],
-  mouth: { x: 49, y: 71, w: 24 }, // 男の子の絵の中の口の位置（絵に対する%）
+  mouth: { x: 49.8, y: 65, w: 21 }, // 女の子の絵の中の口の位置（絵に対する%）
   mount(root) {
     const scene = el('div', 'scene feed');
-    const boy = el('div', 'boy'); const face = img(A('boy_1')); boy.append(face);
+    const boy = el('div', 'boy'); const face = img(FA('girl_1')); face.className = 'face'; boy.append(face);
     const food = img(''); food.className = 'food hidden';
     Object.assign(food.style, { left: this.mouth.x + '%', top: this.mouth.y + '%', width: this.mouth.w + '%' });
     boy.append(food);
     scene.append(boy);
     root.append(scene);
+    [0, 1, 2, 3, 4, 5].forEach(i => img(FA('girl_' + i)));
     Sound.preload(['aan', 'mogu', 'suppai', 'oishii', ...this.foods.map(f => f[0])]);
-    let step = 0, queue = [], cur = null, spark = null;
+    let step = 0, queue = [], cur = null, spark = null, chew = null;
     const ok = gate(450);
     const label = { umeboshi: 'うめぼし', cake: 'けーき', sushi: 'おすし', banana: 'ばなな', lemon: 'れもん' };
     const reset = () => {
-      scene.dataset.mood = ''; spark && spark.remove(); spark = null;
-      face.src = A('boy_1'); food.classList.add('hidden');
+      scene.dataset.mood = ''; spark && spark.remove(); spark = null; chew && chew.cancel(); chew = null;
+      swapImg(face, FA('girl_1')); food.classList.add('hidden');
       caption(scene, 'あーん'); step = 0;
     };
-    reset();
+    face.src = FA('girl_1'); caption(scene, 'あーん');
     scene.addEventListener('pointerdown', () => {
       if (!ok()) return;
-      if (step === 0) {                      // 食べ物が口に入る
+      squash(boy, .6);
+      if (step === 0) {                      // 食べ物が口に入る（入ったあとも小さくゆれる）
         if (!queue.length) queue = shuffle(this.foods);
         cur = queue.pop();
-        face.src = A('boy_2');
-        food.src = A('food_' + cur[0]); food.classList.remove('hidden');
-        food.animate([{ transform: 'translate(-50%,-160%) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], { duration: 350, easing: 'cubic-bezier(.3,1.4,.5,1)' });
+        swapImg(face, FA('girl_2'));
+        food.src = FA('food_' + cur[0]); food.classList.remove('hidden');
+        food.animate([{ transform: 'translate(-50%,-170%) scale(.6) rotate(-20deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.1) rotate(4deg)', opacity: 1, offset: .7 }, { transform: 'translate(-50%,-50%) scale(1) rotate(0)', opacity: 1 }], { duration: 420, easing: 'ease-out' });
+        food.classList.add('wobble');
         caption(scene, label[cur[0]]);
-        Sound.play('appear'); Sound.voice(cur[0]);
-      } else if (step === 1) {               // もぐもぐ
-        food.classList.add('hidden'); face.src = A('boy_3');
-        boy.animate([{ transform: 'scale(1,1)' }, { transform: 'scale(1.03,.97)' }, { transform: 'scale(1,1)' }], { duration: 300, iterations: 3 });
+        Sound.play('appear'); Sound.voice(cur[0], 0.15);
+      } else if (step === 1) {               // もぐもぐ：ほっぺがふくらんで、もごもご動く
+        food.animate([{ opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }, { opacity: 0, transform: 'translate(-50%,-40%) scale(.4)' }], { duration: 300, fill: 'forwards' }).onfinish = (e) => { food.classList.add('hidden'); e.target.cancel(); };
+        swapImg(face, FA('girl_3'));
+        chew = boy.animate([{ transform: 'scale(1,1)' }, { transform: 'scale(1.035,.975)' }, { transform: 'scale(1,1)' }], { duration: 260, iterations: 4 });
         caption(scene, 'もぐもぐ');
-        Sound.play('chew'); Sound.voice('mogu');
+        Sound.play('chew'); Sound.voice('mogu', 0.1);
       } else if (step === 2) {               // すっぱい／おいしいね
         const sour = cur[1] === 'sour';
-        face.src = A(sour ? 'boy_4' : 'boy_5');
+        swapImg(face, FA(sour ? 'girl_4' : 'girl_5'));
         scene.dataset.mood = sour ? 'sour' : 'yum';
         caption(scene, sour ? 'すっぱい！' : 'おいしいね');
-        if (!sour) spark = sparkles(scene);
-        boy.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-4%)' }, { transform: 'translateY(0)' }], { duration: 400, easing: 'ease-out' });
-        Sound.voice(sour ? 'suppai' : 'oishii');
+        if (!sour) spark = sparkles(scene, 18);
+        boy.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-5%)' }, { transform: 'translateY(0)' }, { transform: 'translateY(-2%)' }, { transform: 'translateY(0)' }], { duration: 600, easing: 'ease-out' });
+        Sound.play(sour ? 'sour' : 'fanfare'); Sound.voice(sour ? 'suppai' : 'oishii', 0.2);
       } else {                               // つぎの「あーん」
         reset(); Sound.voice('aan');
         step = -1;
       }
       step++;
     });
+    this.cleanup = () => chew && chew.cancel();
   },
-  unmount() {},
+  unmount() { this.cleanup && this.cleanup(); },
 };
 
 // ---- ぬりぬり ----
@@ -152,10 +160,10 @@ const paintScene = (thumb, items) => ({
       const x = p.x / 100 * cv.width, y = p.y / 100 * cv.height;
       const m = mask.getContext('2d'); m.fillStyle = '#000';
       const R = box.w * 0.2;
-      for (let k = 0; k < 9; k++) {           // ぽてっとした形にする
-        const a = rand(0, Math.PI * 2), d = rand(0, R * 0.6);
-        m.beginPath(); m.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, rand(R * 0.45, R * 0.75), 0, Math.PI * 2); m.fill();
-      }
+      m.beginPath();                           // 縁がぎざぎざの丸いスタンプ（1回でぱっと大きくぬれる）
+      const n = 16, rot = rand(0, Math.PI * 2);
+      for (let k = 0; k <= n; k++) { const a = rot + k / n * Math.PI * 2, rr = R * (k % 2 ? rand(0.78, 0.9) : rand(1.0, 1.12)); k ? m.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : m.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+      m.fill();
       draw(); Sound.play('splat'); taps++;
       const now = performance.now();
       if (now - lastVoice > 1500 && taps % 2 === 1) { Sound.voice('nuri'); lastVoice = now; caption(scene, 'ぬりぬり', this.items[idx][1]); }
@@ -178,62 +186,82 @@ const paintScene = (thumb, items) => ({
 SCENES.paint = paintScene(A('thumb_paint'), [['shelf', '#4a90e2', 'たな'], ['desk', '#6cc04a', 'つくえ'], ['chair', '#ef5fa7', 'いす'], ['bed', '#f5a031', 'べっど'], ['door', '#a070e0', 'どあ']]);
 
 // ---- めだまやき ----
+// こん→かぱっ→じゅうじゅう（ジューと鳴り続ける）→触ったときの焼け具合で「まだだよ！」「ちょうどいい！」、待ちすぎると「まっくろこげ！」
 SCENES.egg = {
   thumb: A('thumb_egg'),
-  pan: { x: 42, y: 52, w: 44 },  // フライパンの中のたまごを置く位置（画面に対する%）
+  P: { x: 44.6, y: 35, w: 50 },   // フライパンの中のたまごを置く位置（フライパンの絵に対する%）
   mount(root) {
     const scene = el('div', 'scene egg');
-    scene.append(Object.assign(img(J('bg_pan')), { className: 'bg' }));
-    const egg = img(''); egg.className = 'egg-item hidden';
-    scene.append(egg); root.append(scene);
-    Sound.preload(['kon', 'kapa', 'ju', 'yaketa', 'futago']);
-    let step = 0, twin = false, steams = [], spark = null;
-    const ok = gate(450);
+    const pan = el('div', 'pan'); const pi = img(A('pan_1')); pi.className = 'face'; pan.append(pi);
+    const egg = img(''); egg.className = 'egg-item hidden'; pan.append(egg);
+    scene.append(pan); root.append(scene);
+    ['pan_0', 'egg_whole', 'egg_crack', 'egg_raw', 'egg_raw2', 'egg_fried', 'egg_fried2', 'egg_burnt', 'steam'].forEach(n => img(A(n)));
+    Sound.preload(['kon', 'kapa', 'jujuu', 'choudoii', 'futagotama', 'madadayo', 'makkuro']);
+    let step = 0, twin = false, steams = [], spark = null, cookAt = 0, timers = [];
+    const ok = gate(450), P = this.P;
+    const later = (f, ms) => timers.push(setTimeout(f, ms));
     const at = (src, x, y, w) => { egg.src = A(src); Object.assign(egg.style, { left: x + '%', top: y + '%', width: w + '%' }); egg.classList.remove('hidden'); };
-    const P = this.pan;
+    const finish = (kind) => {
+      timers.forEach(clearTimeout); timers = [];
+      Sound.loopStop('sizzle'); steams.forEach(n => n.remove()); steams = [];
+      if (kind === 'burnt') {
+        at('egg_burnt', P.x, P.y, P.w); scene.dataset.mood = 'burnt'; caption(scene, 'まっくろこげ！');
+        Sound.play('sour'); Sound.voice('makkuro', 0.2);
+      } else if (kind === 'early') {
+        scene.dataset.mood = 'early'; caption(scene, 'まだだよ！'); swapImg(pi, A('pan_1'));
+        Sound.play('sour'); Sound.voice('madadayo', 0.2);
+      } else {
+        at(twin ? 'egg_fried2' : 'egg_fried', P.x, P.y, P.w); scene.dataset.mood = 'done'; swapImg(pi, A('pan_1'));
+        caption(scene, 'ちょうどいい！'); spark = sparkles(scene);
+        Sound.play('fanfare'); Sound.voice('choudoii', 0.25);
+      }
+      egg.animate([{ transform: 'translate(-50%,-50%) scale(1)' }, { transform: 'translate(-50%,-50%) scale(1.08)' }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: 360 });
+      step = 4;
+    };
     scene.addEventListener('pointerdown', () => {
       if (!ok()) return;
+      squash(pan, .4);
       if (step === 0) {                         // こん
         scene.dataset.mood = ''; spark && spark.remove(); spark = null;
-        at('egg_whole', P.x + P.w * 0.45, P.y - 14, 22);
-        egg.animate([{ transform: 'translate(-50%,-50%) translateY(-60%)' }, { transform: 'translate(-50%,-50%) rotate(-12deg)' }, { transform: 'translate(-50%,-50%) rotate(6deg)' }, { transform: 'translate(-50%,-50%)' }], { duration: 500, easing: 'ease-out' });
+        at('egg_whole', P.x + 22, P.y - 30, 22);
+        egg.animate([{ transform: 'translate(-50%,-50%) translateY(-60%)' }, { transform: 'translate(-50%,-50%) rotate(-12deg)' }, { transform: 'translate(-50%,-50%) rotate(6deg)' }, { transform: 'translate(-50%,-50%)' }], { duration: 450, easing: 'ease-out' });
         caption(scene, 'こんっ'); Sound.play('knock'); Sound.voice('kon');
-      } else if (step === 1) {                  // かぱっ → 生たまごが落ちる
+      } else if (step === 1) {                  // かぱっ → 生たまごがすべりこむ
         twin = Math.random() < 0.25;
-        at('egg_crack', P.x, P.y - 16, 30);
+        at('egg_crack', P.x + 6, P.y - 32, 32);
         caption(scene, 'かぱっ'); Sound.play('crack'); Sound.voice('kapa');
-        setTimeout(() => {
+        later(() => {
           at(twin ? 'egg_raw2' : 'egg_raw', P.x, P.y, P.w);
-          egg.animate([{ transform: 'translate(-50%,-50%) scale(.5)', opacity: .3 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], { duration: 300, easing: 'ease-out' });
-        }, 450);
-      } else if (step === 2) {                  // じゅ〜（たまに、ふたごだ！）
-        caption(scene, twin ? 'ふたごだ！' : 'じゅ〜');
-        Sound.play('sizzle'); Sound.voice(twin ? 'futago' : 'ju');
-        [[-30, -22], [30, -22]].forEach(([dx, dy], i) => {
-          const s = img(A('steam')); s.className = 'steam';
-          Object.assign(s.style, { left: (P.x + dx) + '%', top: (P.y + dy) + '%' });
-          s.style.animationDelay = i * 0.3 + 's';
-          scene.append(s); steams.push(s);
+          egg.animate([{ transform: 'translate(-50%,-50%) translateX(25%) scale(.6)', opacity: .3 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], { duration: 380, easing: 'ease-out' });
+        }, 420);
+      } else if (step === 2) {                  // じゅうじゅう：鳴り続ける。焼け具合は時間で変わる
+        caption(scene, twin ? 'ふたごのたまご！' : 'じゅうじゅう！');
+        swapImg(pi, A('pan_0'));
+        Sound.loopStart('sizzle', 'sizzle', 0.45); Sound.voice(twin ? 'futagotama' : 'jujuu');
+        [[-28, -40], [26, -42]].forEach(([dx, dy], k) => {
+          const st = img(A('steam')); st.className = 'steam';
+          Object.assign(st.style, { left: (P.x + dx) + '%', top: (P.y + dy) + '%', animationDelay: k * 0.4 + 's' });
+          pan.append(st); steams.push(st);
         });
-      } else if (step === 3) {                  // じょうずにやけたね
-        steams.forEach(s => s.remove()); steams = [];
-        at(twin ? 'egg_fried2' : 'egg_fried', P.x, P.y, P.w);
-        scene.dataset.mood = 'done';
-        caption(scene, 'じょうずにやけたね');
-        spark = sparkles(scene);
-        Sound.play('fanfare'); Sound.voice('yaketa', 0.2);
+        cookAt = performance.now();
+        later(() => { egg.src = A(twin ? 'egg_fried2' : 'egg_fried'); egg.animate([{ opacity: .5 }, { opacity: 1 }], { duration: 400 }); }, 1500);   // 白身がだんだん白く
+        later(() => finish('burnt'), 5200);
+      } else if (step === 3) {                  // 焼けたかな？
+        finish(performance.now() - cookAt < 1500 ? 'early' : 'good');
+        return;
       } else {                                  // からっぽに戻す
-        egg.animate([{ transform: 'translate(-50%,-50%)' }, { transform: 'translate(200%,-50%) rotate(40deg)', opacity: 0 }], { duration: 400, easing: 'ease-in', fill: 'forwards' })
+        egg.animate([{ transform: 'translate(-50%,-50%)' }, { transform: 'translate(160%,-50%) rotate(40deg)', opacity: 0 }], { duration: 380, easing: 'ease-in', fill: 'forwards' })
           .onfinish = () => { egg.classList.add('hidden'); egg.getAnimations().forEach(a => a.cancel()); };
         scene.dataset.mood = ''; spark && spark.remove(); spark = null;
-        scene.querySelector('.caption')?.remove();
+        scene.querySelector('.caption')?.remove(); swapImg(pi, A('pan_1'));
         Sound.play('tap');
         step = -1;
       }
       step++;
     });
+    this.cleanup = () => { timers.forEach(clearTimeout); Sound.loopStop('sizzle'); };
   },
-  unmount() {},
+  unmount() { this.cleanup && this.cleanup(); },
 };
 
 // ---- でんわ ----
@@ -252,82 +280,93 @@ SCENES.phone = {
       const b = el('button', 'pkey' + (i === 9 || i === 11 ? ' sym' : ''), k);
       b.addEventListener('pointerdown', () => {
         Sound.play('dial', i === 10 ? 0 : i === 9 ? 10 : i === 11 ? 11 : i + 1);
+        if (/[0-9]/.test(k)) Sound.voice('num_' + k, 0.05);   // 数字を読み上げる
         b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 220);
       });
       keys.append(b);
     });
     pad.append(top, keys); scene.append(pad); root.append(scene);
-    Sound.preload(['natsuki']);
+    Sound.preload(['moshimoshi', ...'0123456789'.split('').map(d => 'num_' + d)]);
+    let callT = null;
     const bounce = b => b.animate([{ transform: 'scale(1)' }, { transform: 'scale(.88)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: 350 });
     bHang.addEventListener('pointerdown', () => { Sound.play('hangup'); bounce(bHang); });
-    bCall.addEventListener('pointerdown', () => { Sound.play('ring'); bounce(bCall); });
+    const hello = () => {
+      Sound.voice('moshimoshi');
+      bMascot.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35) rotate(-8deg)' }, { transform: 'scale(1.2) rotate(8deg)' }, { transform: 'scale(1)' }], { duration: 700, easing: 'ease-out' });
+    };
+    bCall.addEventListener('pointerdown', () => { Sound.play('ring'); bounce(bCall); clearTimeout(callT); callT = setTimeout(hello, 3200); });   // 呼び出し音のあと、くまが出る
+    bHang.addEventListener('pointerdown', () => clearTimeout(callT));
+    this.cleanup = () => clearTimeout(callT);
     bMascot.addEventListener('pointerdown', () => {
-      Sound.voice('natsuki');
+      Sound.voice('moshimoshi');
       bMascot.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-12deg) scale(1.1)' }, { transform: 'rotate(12deg) scale(1.1)' }, { transform: 'rotate(0)' }], { duration: 600 });
     });
   },
-  unmount() {},
+  unmount() { this.cleanup && this.cleanup(); },
 };
 
 // ---- トイレ ----
+// 便器のまわりを触ると「ぽとん」（赤ちゃんがふんばって背景が赤くなる）、便器の水を触ると流れて「すっきり」（背景が青くなる）
 SCENES.toilet = {
   thumb: A('thumb_toilet'),
-  bowl: { x: 50, y: 71, rx: 22, ry: 13 }, // 便器の中（画面に対する%）
+  W: { x: 50.1, y: 59.7, rx: 28.9, ry: 21.1 },   // 便器の水（便器の絵に対する%）
   mount(root) {
     const scene = el('div', 'scene toilet');
-    scene.append(Object.assign(img(J('bg_toilet')), { className: 'bg' }));
-    const tint = el('div', 'tint'); scene.append(tint);
+    const bowl = el('div', 'bowl'); bowl.append(img(A('toilet')));
     const head = el('div', 'baby'); const face = img(A('baby_0')); head.append(face);
-    scene.append(head); root.append(scene);
-    Sound.preload(['puri', 'pu', 'ja', 'sukkiri']);
-    const B = this.bowl;
-    let poops = [], flushing = false, faceTimer, spark = null;
+    scene.append(bowl, head); root.append(scene);
+    [1, 2, 3].forEach(n => { img(A('baby_' + n)); img(A('poop_' + n)); }); img(A('flush_swirl')); img(A('fart'));
+    Sound.preload(['poton', 'pu', 'ja', 'sukkiri']);
+    const B = this.W;
+    let poops = [], flushing = false, faceTimer, moodTimer, spark = null;
     const setFace = (n, ms) => { clearTimeout(faceTimer); face.src = A('baby_' + n); if (ms) faceTimer = setTimeout(() => { face.src = A('baby_0'); }, ms); };
-    const setMood = (m, ms) => { scene.dataset.mood = m; if (ms) setTimeout(() => { if (scene.dataset.mood === m) scene.dataset.mood = ''; }, ms); };
-
+    const setMood = (m, ms) => { clearTimeout(moodTimer); scene.dataset.mood = m; if (ms) moodTimer = setTimeout(() => { scene.dataset.mood = ''; }, ms); };
     scene.addEventListener('pointerdown', (ev) => {
       if (flushing) return;
-      const p = pct(ev, scene);
+      const r = bowl.getBoundingClientRect();
+      const bx = (ev.clientX - r.left) / r.width * 100, by = (ev.clientY - r.top) / r.height * 100;
       spark && spark.remove(); spark = null;
-      const inBowl = ((p.x - B.x) / (B.rx * 1.4)) ** 2 + ((p.y - B.y) / (B.ry * 1.6)) ** 2 <= 1;
-      if (!inBowl) {
-        if (Math.random() < 0.2) {             // たまに、おなら
-          setFace(3, 1200); setMood('fart', 1000);
+      const inWater = ((bx - B.x) / B.rx) ** 2 + ((by - B.y) / B.ry) ** 2 <= 1;
+      if (!inWater) {
+        if (Math.random() < 0.18) {             // たまに、おなら
+          setFace(3, 1100); setMood('fart', 900);
           const f = img(A('fart')); f.className = 'fart';
-          f.style.left = rand(35, 65) + '%'; f.style.top = '40%';
+          f.style.left = rand(35, 65) + '%'; f.style.top = '38%';
           scene.append(f); setTimeout(() => f.remove(), 1400);
-          Sound.play('fart'); Sound.voice('pu', 0.15);
+          Sound.play('fart'); Sound.voice('pu', 0.12);
           return;
         }
-        setFace(1, 700);                        // ぷりっ
-        const a = rand(0, Math.PI * 2), r = Math.sqrt(Math.random()) * 0.85;
-        const x = B.x + Math.cos(a) * B.rx * r, y = B.y + Math.sin(a) * B.ry * r;
+        setFace(1, 650); setMood('strain', 650);   // ふんばって、ぽとん
+        squash(head, .8);
+        const a = rand(0, Math.PI * 2), k = Math.sqrt(Math.random()) * 0.75;
+        const x = B.x + Math.cos(a) * B.rx * k, y = B.y + Math.sin(a) * B.ry * k;
         const d = el('div', 'poop'); d.append(img(A('poop_' + (1 + Math.floor(Math.random() * 3)))));
         Object.assign(d.style, { left: x + '%', top: y + '%' });
-        d.animate([{ transform: 'translate(-50%,-50%) translateY(-120%) scale(.4)' }, { transform: 'translate(-50%,-50%) scale(1.1)', offset: .7 }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: 380, easing: 'ease-out' });
-        scene.insertBefore(d, head);
-        poops.push(d);
-        if (poops.length > 14) poops.shift().remove();
-        Sound.play('plop'); Sound.voice('puri');
+        d.animate([{ transform: 'translate(-50%,-50%) translateY(-120%) scale(.4)' }, { transform: 'translate(-50%,-50%) scale(1.15,.88)', offset: .7 }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: 360, easing: 'ease-out' });
+        bowl.append(d); poops.push(d);
+        if (poops.length > 16) poops.shift().remove();
+        const t = el('div', 'puri-text', 'ぽとん'); Object.assign(t.style, { left: (r.left - scene.getBoundingClientRect().left + r.width * (x + 12) / 100) + 'px', top: (r.top - scene.getBoundingClientRect().top + r.height * (y - 14) / 100) + 'px' });
+        scene.append(t); setTimeout(() => t.remove(), 800);
+        Sound.play('plop'); Sound.voice('poton', 0.05);
         return;
       }
-      // 便器を触ると流す
+      // 水を触ると流す
       flushing = true;
       const sw = img(A('flush_swirl')); sw.className = 'swirl';
-      Object.assign(sw.style, { left: B.x + '%', top: B.y + '%', width: B.rx * 2.2 + '%' });
-      scene.insertBefore(sw, poops[0] || head);
-      poops.forEach((d, i) => d.animate([{ transform: 'translate(-50%,-50%) rotate(0) scale(1)', left: d.style.left, top: d.style.top },
-        { transform: 'translate(-50%,-50%) rotate(540deg) scale(0)', left: B.x + '%', top: B.y + '%' }], { duration: 1500 + i * 40, easing: 'ease-in', fill: 'forwards' }));
-      setFace(2);
+      Object.assign(sw.style, { left: B.x + '%', top: B.y + '%', width: B.rx * 2 + '%' });
+      bowl.insertBefore(sw, poops[0] || null);
+      poops.forEach((d, n) => d.animate([{ transform: 'translate(-50%,-50%) rotate(0) scale(1)', left: d.style.left, top: d.style.top },
+        { transform: 'translate(-50%,-50%) rotate(540deg) scale(0)', left: B.x + '%', top: B.y + '%' }], { duration: 1400 + n * 40, easing: 'ease-in', fill: 'forwards' }));
+      setFace(2); setMood('');
       Sound.play('flush'); Sound.voice('ja', 0.1);
       setTimeout(() => {
         poops.forEach(d => d.remove()); poops = []; sw.remove();
-        setMood('clean', 2500); spark = sparkles(scene, 10);
-        Sound.voice('sukkiri');
+        setMood('clean', 2400); spark = sparkles(scene, 12);
+        Sound.play('fanfare'); Sound.voice('sukkiri', 0.15);
         setFace(2, 1800); flushing = false;
-      }, 1900);
+      }, 1800);
     });
-    this.cleanup = () => clearTimeout(faceTimer);
+    this.cleanup = () => { clearTimeout(faceTimer); clearTimeout(moodTimer); };
   },
   unmount() { this.cleanup && this.cleanup(); },
 };
