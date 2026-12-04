@@ -1,4 +1,4 @@
-// ぽんぽんタッチ 第3弾：ふみきり・くるまぬりぬり・いないいないばあ・ふきふき・ぴょんぴょん・おほしさま
+// ぽんぽんタッチ 第3弾：ふみきり・くるまぬりぬり・いないいないばあ・ふきふき・ぴょんぴょん・おほしさま・がっき・はたらくくるま
 // scenes2.js の後に読み込む（SCENES / ORDER / el / img / A / J / caption / sparkles / gate / paintScene を使う）
 
 // ---- ふみきり ----
@@ -251,4 +251,91 @@ SCENES.hoshi = {
   unmount() { this.cleanup && this.cleanup(); },
 };
 
-ORDER.push('crossing', 'paintcar', 'peek', 'wipe', 'pyon', 'hoshi');
+// ---- がっき ----
+// たいこ・すず・タンバリンを触ると音が鳴る。8回鳴らすと動物が出てきて「じょうず！」、そのあとまた最初から
+SCENES.gakki = {
+  thumb: A('thumb_gakki'),
+  items: [['drum', 'どん！', 50, 70, 58], ['bell', 'しゃんしゃん！', 24, 37, 34], ['tamb', 'たんたん！', 76, 37, 36]],   // 絵と音の名前・出す文字・位置x,y・幅（%）
+  mount(root) {
+    const scene = el('div', 'scene gakki');
+    scene.append(Object.assign(img(J('bg_stage')), { className: 'bg' }));
+    const friend = img(A('peek_0')); friend.className = 'gakki-friend';
+    scene.append(friend);
+    this.items.forEach(([key, word, x, y, w]) => {
+      const b = el('div', 'gakki-item'); b.append(img(A('gakki_' + key)));
+      Object.assign(b.style, { left: x + '%', top: y + '%', width: w + '%', pointerEvents: 'auto' });
+      b.addEventListener('pointerdown', () => hit(b, key, word));
+      scene.append(b);
+    });
+    root.append(scene);
+    Sound.preload(['jouzu']);
+    let count = 0, who = 0, timer = null, spark = null;
+    scene.dataset.count = 0;
+    const hit = (b, key, word) => {
+      if (scene.dataset.mood === 'done') return;
+      Sound.play(key);
+      b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
+      caption(scene, word);
+      scene.dataset.count = ++count;
+      if (count < 8) return;
+      scene.dataset.mood = 'done';                // 8回鳴らしたら、ともだちが出てきてほめる
+      friend.src = A('peek_' + who); who = (who + 1) % 4;
+      caption(scene, 'じょうず！'); spark = sparkles(scene, 12);
+      Sound.play('fanfare'); Sound.voice('jouzu', 0.3);
+      timer = setTimeout(() => { count = 0; scene.dataset.count = 0; scene.dataset.mood = ''; spark && spark.remove(); spark = null; scene.querySelector('.caption')?.remove(); }, 2600);
+    };
+    this.cleanup = () => clearTimeout(timer);
+  },
+  unmount() { this.cleanup && this.cleanup(); },
+};
+
+// ---- はたらくくるま ----
+// 車が来て名前を言う→触るたびに1回はたらく（3回）→「できたね！」→触ると帰って、次の車が来る
+SCENES.hataraku = {
+  thumb: A('thumb_hataraku'),
+  cars: [['shoberu', 'しょべるかー', 'がしゃん！'], ['danpu', 'だんぷかー', 'ざざー！'], ['kuren', 'くれーんしゃ', 'うぃーん！']],
+  mount(root) {
+    const scene = el('div', 'scene hataraku');
+    scene.append(Object.assign(img(J('bg_site')), { className: 'bg' }));
+    const car = el('div', 'work-car'); const ci = img(''); car.append(ci);
+    scene.append(car); root.append(scene);
+    this.cars.forEach((_, i) => { img(A(`work_${i}_0`)); img(A(`work_${i}_1`)); });
+    Sound.preload(['dekita', ...this.cars.flatMap(c => [c[0], c[0] + '_oto'])]);
+    let idx = -1, n = 0, doneAt = 0, timers = [], spark = null;
+    const later = (f, ms) => timers.push(setTimeout(f, ms));
+    const arrive = () => {
+      idx = (idx + 1) % this.cars.length; n = 0;
+      spark && spark.remove(); spark = null;
+      Object.assign(scene.dataset, { step: 'in', mood: '', n: 0, car: idx });
+      ci.src = A(`work_${idx}_0`);
+      car.animate([{ transform: 'translateX(-130%)' }, { transform: 'translateX(0)' }], { duration: 700, easing: 'cubic-bezier(.2,.9,.3,1)' });
+      Sound.play('vroom'); caption(scene, this.cars[idx][1]); Sound.voice(this.cars[idx][0], 0.3);
+      later(() => { scene.dataset.step = 'ready'; }, 700);
+    };
+    scene.addEventListener('pointerdown', () => {
+      const st = scene.dataset.step;
+      if (st === 'ready') {                      // 1回はたらく
+        scene.dataset.step = 'work'; scene.dataset.n = ++n;
+        ci.src = A(`work_${idx}_1`);
+        car.classList.remove('work'); void car.offsetWidth; car.classList.add('work');
+        caption(scene, this.cars[idx][2]); Sound.play('work'); Sound.voice(this.cars[idx][0] + '_oto');
+        later(() => {
+          ci.src = A(`work_${idx}_0`);
+          if (n < 3) { scene.dataset.step = 'ready'; return; }
+          Object.assign(scene.dataset, { step: 'done', mood: 'done' }); doneAt = performance.now();
+          caption(scene, 'できたね！'); spark = sparkles(scene);
+          Sound.play('fanfare'); Sound.voice('dekita', 0.3);
+        }, 450);
+      } else if (st === 'done' && performance.now() - doneAt > 500) {   // 帰って、次の車が来る
+        scene.dataset.step = 'out'; Sound.play('vroom');
+        car.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(140%)' }], { duration: 500, easing: 'ease-in', fill: 'forwards' })
+          .onfinish = (e) => { e.target.cancel(); arrive(); };
+      }
+    });
+    arrive();
+    this.cleanup = () => { timers.forEach(clearTimeout); car.getAnimations().forEach(a => a.cancel()); };
+  },
+  unmount() { this.cleanup && this.cleanup(); },
+};
+
+ORDER.push('crossing', 'paintcar', 'peek', 'wipe', 'pyon', 'hoshi', 'gakki', 'hataraku');
