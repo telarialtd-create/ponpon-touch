@@ -6,5 +6,5 @@
   "orientation": "portrait",
   "background_color": "#bfe6ff",
   "theme_color": "#bfe6ff",
-  "icons": [{ "src": "assets/icon.png", "sizes": "512x512", "type": "image/png" }]
+  "icons": [{ "src": "assets/flat/icon.png", "sizes": "512x512", "type": "image/png" }]
 }

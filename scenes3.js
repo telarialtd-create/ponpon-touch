@@ -229,12 +229,13 @@ SCENES.hoshi = {
       const hit = ev.target.closest('.star');
       if (hit) {                                // 出ている星を触ると、くるっと回って鳴る
         Sound.play('chime', +hit.dataset.n);
+        const si = hit.querySelector('img'); si.src = A('star_1'); clearTimeout(hit._t); hit._t = setTimeout(() => { si.src = A('star_0'); }, 600);   // 触ると笑う
         hit.classList.remove('spin'); void hit.offsetWidth; hit.classList.add('spin');
         return;
       }
       const p = pct(ev, scene);
       if (p.y < 9) return;                      // 上のボタン付近は無視
-      const s = el('div', 'star'); s.append(img(A('star'))); s.dataset.n = stars.length;
+      const s = el('div', 'star'); s.append(img(A('star_0'))); s.dataset.n = stars.length;
       Object.assign(s.style, { left: p.x + '%', top: p.y + '%', pointerEvents: 'auto', animationDelay: rand(0, 1) + 's' });
       scene.append(s); stars.push(s);
       Sound.play('chime', stars.length - 1);
