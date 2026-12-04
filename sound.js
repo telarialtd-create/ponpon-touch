@@ -187,6 +187,14 @@ const Sound = (() => {
       noise({ dur: 0.9, vol: 0.12, freq: 6000, freq1: 1500, q: 1.2 });
       [1568, 1760, 2093, 2349, 2637].forEach((f, i) => tone({ type: 'sine', f0: f, t: 0.5 + i * 0.09, dur: 0.4, vol: 0.14 }));
     },
+    // たいこ：「どん」
+    drum() { tone({ type: 'sine', f0: 170, f1: 55, dur: 0.28, vol: 0.6 }); noise({ dur: 0.06, vol: 0.25, freq: 900, q: 0.7 }); },
+    // すず：「しゃんしゃん」
+    bell() { [0, 0.13].forEach(t => { noise({ t, dur: 0.11, vol: 0.2, freq: 7500, freq1: 6000, q: 2 }); [3100, 4200, 5300].forEach(f => tone({ type: 'sine', f0: f, t, dur: 0.16, vol: 0.06 })); }); },
+    // タンバリン：「たんたん」
+    tamb() { [0, 0.15].forEach(t => { tone({ type: 'triangle', f0: 320, f1: 200, t, dur: 0.08, vol: 0.3 }); noise({ t, dur: 0.14, vol: 0.16, freq: 6500, q: 1.5 }); }); },
+    // はたらく車：「ういーん、がしゃん」
+    work() { tone({ type: 'sawtooth', f0: 180, f1: 320, dur: 0.3, vol: 0.12 }); noise({ t: 0.3, dur: 0.14, vol: 0.3, freq: 700, freq1: 300, q: 0.8 }); tone({ type: 'sine', f0: 140, f1: 70, t: 0.3, dur: 0.15, vol: 0.3 }); },
     // 窓をふく：「きゅっ」
     kyu(p = 1) { tone({ type: 'sine', f0: 900 * p, f1: 1500 * p, dur: 0.1, vol: 0.18 }); },
     // しげみが揺れる：「がさっ」
@@ -299,6 +307,7 @@ const Sound = (() => {
 
   songs.paintcar = songs.paint;
   songs.pyon = songs.ball; songs.hoshi = songs.dandelion;
+  songs.hataraku = songs.vehicle;   // がっきは自分で鳴らす遊びなので曲なし
   songs.peek = songs.feed; songs.wipe = songs.dandelion;   // 曲は当面、雰囲気の近い遊びのものを使う
 
   function bell(f, t, dur, vol) {
