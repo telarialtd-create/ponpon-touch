@@ -14,6 +14,8 @@ SCENES.crossing = {
     const post = el('div', 'post'); post.append(img(A('crossing_post')), el('i', 'lamp l'), el('i', 'lamp r'));
     scene.append(train, bar, post); root.append(scene);
     Sound.preload(['kankan', 'baibai', ...this.trains.map(t => t[0])]);
+    this.trains.forEach((_, i) => img(A('train_' + i)));   // 通る瞬間に絵が間に合うよう、先に3枚とも読み込む
+    train.addEventListener('animationend', e => { if (e.animationName === 'toot') train.classList.remove('toot'); });  // 汽笛のあと、いつもの揺れに戻す
     let idx = -1, bell = null, run = null, spark = null, n = 0;
     const ok = gate(450);
     const stopBell = () => { clearInterval(bell); bell = null; };
