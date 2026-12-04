@@ -9,3 +9,6 @@ artifact_page.html
 .env
 *.key
 credentials.json
+
+# 声の作り置き（使う分だけ assets/voice へ写して公開する）
+voicebank/
