@@ -183,8 +183,8 @@ img { -webkit-user-drag: none; pointer-events: none; }
 
 /* ===== 第3弾 ===== */
 /* ふみきり */
-.crossing::after, .peek::after { content: ''; position: absolute; inset: 0; background: #ffd84a; opacity: 0; transition: opacity .3s; mix-blend-mode: multiply; pointer-events: none; z-index: 3; }
-.crossing[data-mood="done"]::after, .peek[data-mood="done"]::after { opacity: .3; }
+.crossing::after, .peek::after, .pyon::after { content: ''; position: absolute; inset: 0; background: #ffd84a; opacity: 0; transition: opacity .3s; mix-blend-mode: multiply; pointer-events: none; z-index: 3; }
+.crossing[data-mood="done"]::after, .peek[data-mood="done"]::after, .pyon[data-mood="done"]::after { opacity: .3; }
 .crossing .train { position: absolute; left: 0; bottom: 34.5%; width: 150%; transform: translateX(-105%); z-index: 1; will-change: transform; }
 .crossing .train img { width: 100%; display: block; animation: bob .3s ease-in-out infinite alternate; }
 .crossing .train.toot img { animation: toot .35s ease-out; }
@@ -214,3 +214,24 @@ img { -webkit-user-drag: none; pointer-events: none; }
 .wipe-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; transition: opacity .5s; }
 .wipe .caption { color: #5f9cc2; text-shadow: none; }
 .wipe[data-mood="done"] .caption { color: #fff; text-shadow: 0 2px 6px rgba(40,90,140,.5); }
+
+/* ぴょんぴょん */
+.pyon-pad, .pyon-lotus { position: absolute; width: 36%; transform: translate(-50%, -50%); z-index: 1; }
+.pyon-lotus { width: 42%; }
+.pyon-frog { position: absolute; width: 27%; transform: translate(-50%, -80%); z-index: 2; }
+.pyon .caption { text-shadow: 0 2px 6px rgba(30,90,120,.5); }
+
+/* おほしさま */
+.star { position: absolute; width: 20%; transform: translate(-50%, -50%); z-index: 1; animation: starin .35s cubic-bezier(.3,1.6,.5,1) backwards; transition: opacity .5s, transform .5s; }
+.star img { width: 100%; display: block; animation: twinkle2 1.6s ease-in-out infinite alternate; animation-delay: inherit; }
+.star.spin img { animation: starspin .5s ease-out; }
+.star.out { opacity: 0; transform: translate(-50%, 40%) scale(.5); }
+@keyframes starin { from { transform: translate(-50%, -50%) scale(0) rotate(-90deg) } to { transform: translate(-50%, -50%) scale(1) rotate(0) } }
+@keyframes twinkle2 { from { transform: scale(.9); filter: brightness(.95) } to { transform: scale(1.08); filter: brightness(1.15) } }
+@keyframes starspin { from { transform: rotate(0) scale(1.25) } to { transform: rotate(360deg) scale(1) } }
+.hoshi[data-mood="done"] .star img { animation-duration: .35s; }
+.shoot { position: absolute; left: -30%; top: 12%; width: 46%; height: 6px; border-radius: 6px; z-index: 2; pointer-events: none;
+  background: linear-gradient(90deg, rgba(255,255,255,0), #fff6b0 70%, #fff); box-shadow: 0 0 14px 4px rgba(255,246,176,.7);
+  transform: rotate(18deg); animation: shoot 1.2s ease-in .2s forwards; opacity: 0; }
+@keyframes shoot { 0% { opacity: 0; left: -40%; top: 8% } 15% { opacity: 1 } 100% { opacity: 0; left: 110%; top: 46% } }
+.hoshi .caption { text-shadow: 0 0 12px rgba(255,240,150,.9); }

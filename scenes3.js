@@ -1,4 +1,4 @@
-// ぽんぽんタッチ 第3弾：ふみきり・くるまぬりぬり・いないいないばあ・ふきふき
+// ぽんぽんタッチ 第3弾：ふみきり・くるまぬりぬり・いないいないばあ・ふきふき・ぴょんぴょん・おほしさま
 // scenes2.js の後に読み込む（SCENES / ORDER / el / img / A / J / caption / sparkles / gate / paintScene を使う）
 
 // ---- ふみきり ----
@@ -155,4 +155,100 @@ SCENES.wipe = {
   unmount() {},
 };
 
-ORDER.push('crossing', 'paintcar', 'peek', 'wipe');
+// ---- ぴょんぴょん ----
+// 触るたびに、かえるが葉っぱを1枚ずつ跳んでいく。お花に着いたら「ついたね！」、もう一度触ると最初から
+SCENES.pyon = {
+  thumb: A('thumb_pyon'),
+  spots: [[30, 83], [66, 69], [32, 55], [66, 41], [50, 25]],   // 葉っぱ4枚とお花の位置（画面に対する%）
+  mount(root) {
+    const scene = el('div', 'scene pyon');
+    scene.append(Object.assign(img(J('bg_pond')), { className: 'bg' }));
+    const last = this.spots.length - 1;
+    const pads = this.spots.map(([x, y], i) => {
+      const p = img(A(i === last ? 'pyon_lotus' : 'pyon_pad')); p.className = i === last ? 'pyon-lotus' : 'pyon-pad';
+      Object.assign(p.style, { left: x + '%', top: y + '%' }); scene.append(p); return p;
+    });
+    const frog = img(A('pyon_frog_0')); frog.className = 'pyon-frog';
+    scene.append(frog); root.append(scene);
+    img(A('pyon_frog_1'));
+    Sound.preload(['pyon', 'tsuita']);
+    let pos = 0, timer = null, spark = null;
+    const ok = gate(600);
+    const place = (i) => { const [x, y] = this.spots[i]; Object.assign(frog.style, { left: x + '%', top: y + '%' }); scene.dataset.pos = pos = i; };
+    place(0);
+    scene.addEventListener('pointerdown', () => {
+      if (!ok()) return;
+      if (pos === last) {                       // お花からスタートへ戻る
+        spark && spark.remove(); spark = null; scene.dataset.mood = ''; scene.querySelector('.caption')?.remove();
+        Sound.play('tap'); place(0);
+        frog.animate([{ opacity: 0, transform: 'translate(-50%,-80%) scale(.5)' }, { opacity: 1, transform: 'translate(-50%,-80%) scale(1)' }], { duration: 300 });
+        return;
+      }
+      const [x0, y0] = this.spots[pos], [x1, y1] = this.spots[pos + 1];
+      const to = pos + 1; place(to);
+      frog.src = A('pyon_frog_1');
+      frog.animate([                             // 山なりに跳ぶ
+        { left: x0 + '%', top: y0 + '%' },
+        { left: (x0 + x1) / 2 + '%', top: Math.min(y0, y1) - 12 + '%', offset: .5 },
+        { left: x1 + '%', top: y1 + '%' },
+      ], { duration: 450, easing: 'ease-in-out' });
+      caption(scene, 'ぴょん！'); Sound.play('boing', 1 + to * 0.12); Sound.voice('pyon');
+      clearTimeout(timer);
+      timer = setTimeout(() => {                 // 着地
+        frog.src = A('pyon_frog_0');
+        pads[to].animate([{ transform: 'translate(-50%,-50%) scale(1)' }, { transform: 'translate(-50%,-46%) scale(1.08,.9)' }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: 300 });
+        if (to === last) {
+          scene.dataset.mood = 'done'; caption(scene, 'ついたね！'); spark = sparkles(scene);
+          Sound.play('fanfare'); Sound.voice('tsuita', 0.2);
+        }
+      }, 450);
+    });
+    this.cleanup = () => clearTimeout(timer);
+  },
+  unmount() { this.cleanup && this.cleanup(); },
+};
+
+// ---- おほしさま ----
+// 夜空を触ると星がひとつ出て音が鳴る（音階がのぼる）。8個そろうと流れ星が流れて「きらきら！」、そのあと空に戻る
+SCENES.hoshi = {
+  thumb: A('thumb_hoshi'),
+  mount(root) {
+    const scene = el('div', 'scene hoshi');
+    scene.append(Object.assign(img(J('bg_night')), { className: 'bg' }));
+    root.append(scene);
+    Sound.preload(['kirakira']);
+    let stars = [], timer = null, spark = null, busy = false;
+    scene.dataset.count = 0;
+    const reset = () => {
+      stars.forEach(s => { s.classList.add('out'); setTimeout(() => s.remove(), 500); });
+      stars = []; spark && spark.remove(); spark = null; busy = false;
+      scene.dataset.mood = ''; scene.dataset.count = 0; scene.querySelector('.caption')?.remove(); scene.querySelector('.shoot')?.remove();
+    };
+    scene.addEventListener('pointerdown', (ev) => {
+      if (busy) return;
+      const hit = ev.target.closest('.star');
+      if (hit) {                                // 出ている星を触ると、くるっと回って鳴る
+        Sound.play('chime', +hit.dataset.n);
+        hit.classList.remove('spin'); void hit.offsetWidth; hit.classList.add('spin');
+        return;
+      }
+      const p = pct(ev, scene);
+      if (p.y < 9) return;                      // 上のボタン付近は無視
+      const s = el('div', 'star'); s.append(img(A('star'))); s.dataset.n = stars.length;
+      Object.assign(s.style, { left: p.x + '%', top: p.y + '%', pointerEvents: 'auto', animationDelay: rand(0, 1) + 's' });
+      scene.append(s); stars.push(s);
+      Sound.play('chime', stars.length - 1);
+      scene.dataset.count = stars.length;
+      if (stars.length < 8) return;
+      busy = true; scene.dataset.mood = 'done';
+      caption(scene, 'きらきら！'); spark = sparkles(scene, 18);
+      const shoot = el('div', 'shoot'); scene.append(shoot);
+      Sound.play('whoosh'); Sound.voice('kirakira', 0.3);
+      timer = setTimeout(reset, 3200);
+    });
+    this.cleanup = () => clearTimeout(timer);
+  },
+  unmount() { this.cleanup && this.cleanup(); },
+};
+
+ORDER.push('crossing', 'paintcar', 'peek', 'wipe', 'pyon', 'hoshi');

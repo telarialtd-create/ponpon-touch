@@ -175,6 +175,18 @@ const Sound = (() => {
     },
     // 電車の汽笛：「ぷぁーん」
     horn() { [440, 554].forEach(f => tone({ type: 'triangle', f0: f, f1: f * 0.98, dur: 0.5, vol: 0.2, attack: 0.03 })); },
+    // 跳ぶ：「ぽいーん」
+    boing(p = 1) { tone({ type: 'sine', f0: 260 * p, f1: 620 * p, dur: 0.2, vol: 0.35 }); tone({ type: 'sine', f0: 620 * p, f1: 420 * p, t: 0.2, dur: 0.18, vol: 0.2 }); },
+    // 星：鈴の音（番号が進むほど高い・ドレミソラの音階）
+    chime(n = 0) {
+      const f = [523, 587, 659, 784, 880, 1047, 1175, 1319][n % 8];
+      tone({ type: 'sine', f0: f, dur: 0.7, vol: 0.3, attack: 0.003 }); tone({ type: 'sine', f0: f * 2.01, dur: 0.35, vol: 0.1, attack: 0.003 }); tone({ type: 'triangle', f0: f * 3, dur: 0.12, vol: 0.05 });
+    },
+    // 流れ星：「しゅーん、きらきら」
+    whoosh() {
+      noise({ dur: 0.9, vol: 0.12, freq: 6000, freq1: 1500, q: 1.2 });
+      [1568, 1760, 2093, 2349, 2637].forEach((f, i) => tone({ type: 'sine', f0: f, t: 0.5 + i * 0.09, dur: 0.4, vol: 0.14 }));
+    },
     // 窓をふく：「きゅっ」
     kyu(p = 1) { tone({ type: 'sine', f0: 900 * p, f1: 1500 * p, dur: 0.1, vol: 0.18 }); },
     // しげみが揺れる：「がさっ」
@@ -286,6 +298,7 @@ const Sound = (() => {
   };
 
   songs.paintcar = songs.paint;
+  songs.pyon = songs.ball; songs.hoshi = songs.dandelion;
   songs.peek = songs.feed; songs.wipe = songs.dandelion;   // 曲は当面、雰囲気の近い遊びのものを使う
 
   function bell(f, t, dur, vol) {
