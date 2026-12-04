@@ -81,9 +81,9 @@ SCENES.feed = {
 };
 
 // ---- ぬりぬり ----
-SCENES.paint = {
-  thumb: A('thumb_paint'),
-  items: [['shelf', '#4a90e2', 'たな'], ['desk', '#6cc04a', 'つくえ'], ['chair', '#ef5fa7', 'いす'], ['bed', '#f5a031', 'べっど'], ['door', '#a070e0', 'どあ']],
+// 白い絵を指でぬって色をつける遊び。items＝[絵と声の名前, ぬる色, 上に出す名前] を替えれば別の遊びになる
+const paintScene = (thumb, items) => ({
+  thumb, items,
   mount(root) {
     const scene = el('div', 'scene paint');
     const cv = el('canvas', 'paint-canvas');
@@ -174,7 +174,8 @@ SCENES.paint = {
     next();
   },
   unmount() { window.removeEventListener('resize', this.onResize); },
-};
+});
+SCENES.paint = paintScene(A('thumb_paint'), [['shelf', '#4a90e2', 'たな'], ['desk', '#6cc04a', 'つくえ'], ['chair', '#ef5fa7', 'いす'], ['bed', '#f5a031', 'べっど'], ['door', '#a070e0', 'どあ']]);
 
 // ---- めだまやき ----
 SCENES.egg = {

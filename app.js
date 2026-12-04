@@ -273,16 +273,28 @@ $('#btn-change').addEventListener('click', () => {
   Sound.play('change');
   show(others[Math.floor(Math.random() * others.length)]);
 });
-$('#btn-pick').addEventListener('click', () => {
-  Sound.play('tap');
+// えらぶ：1ページ9個。遊びが増えたら左右のボタンでページを送る
+let pickPage = 0;
+function drawPicker(move = 0) {
+  const pages = Math.ceil(ORDER.length / 9);
+  pickPage = (pickPage + move + pages) % pages;
   const grid = $('#picker-grid'); grid.innerHTML = '';
-  ORDER.forEach(n => {
+  ORDER.slice(pickPage * 9, pickPage * 9 + 9).forEach(n => {
     const b = el('button', favs.includes(n) ? 'fav' : ''); b.append(img(SCENES[n].thumb));
     b.addEventListener('click', () => { Sound.play('tap'); $('#picker').classList.add('hidden'); show(n); });
     grid.append(b);
   });
+  $('#picker-nav').classList.toggle('hidden', pages < 2);
+  $('#picker-page').textContent = `${pickPage + 1} / ${pages}`;
+}
+$('#btn-pick').addEventListener('click', () => {
+  Sound.play('tap');
+  pickPage = Math.floor(Math.max(0, ORDER.indexOf(current)) / 9);   // 今の遊びがあるページから開く
+  drawPicker();
   $('#picker').classList.remove('hidden');
 });
+$('#picker-prev').addEventListener('click', () => { Sound.play('tap'); drawPicker(-1); });
+$('#picker-next').addEventListener('click', () => { Sound.play('tap'); drawPicker(1); });
 $('#btn-fav').addEventListener('click', () => {
   Sound.play('tap');
   favs = favs.includes(current) ? favs.filter(n => n !== current) : [...favs, current];
